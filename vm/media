@@ -36,6 +36,11 @@ SSH_CONNECT_TIMEOUT="${SSH_CONNECT_TIMEOUT:-10}"
 SSH_COMMAND_TIMEOUT="${SSH_COMMAND_TIMEOUT:-90}"
 POE_REQUEST_TIMEOUT="${POE_REQUEST_TIMEOUT:-90}"
 
+CAMERA_IP="${CAMERA_IP:-}"
+CAMERA_NAME="${CAMERA_NAME:-camera}"
+CAMERA_MAC="${CAMERA_MAC:-}"
+CAMERA_POE_PORT="${CAMERA_POE_PORT:-}"
+
 CAMERA_ON_ATTEMPTS="${CAMERA_ON_ATTEMPTS:-36}"
 CAMERA_OFF_ATTEMPTS="${CAMERA_OFF_ATTEMPTS:-24}"
 CAMERA_RESTART_PAUSE_SECONDS="${CAMERA_RESTART_PAUSE_SECONDS:-10}"    # off time during "camera restart"
@@ -147,6 +152,7 @@ poe_request() {
 }
 
 wait_for_camera_online() {
+    [[ -n "$CAMERA_IP" ]] || return 1
     local attempts="${1:-$CAMERA_ON_ATTEMPTS}"
     local attempt
 
@@ -164,6 +170,7 @@ wait_for_camera_online() {
 }
 
 wait_for_camera_offline() {
+    [[ -n "$CAMERA_IP" ]] || return 0
     local attempts="${1:-$CAMERA_OFF_ATTEMPTS}"
     local attempt
 
@@ -181,6 +188,11 @@ wait_for_camera_offline() {
 }
 
 camera_on() {
+    if [[ -z "$CAMERA_IP" ]]; then
+        log "No camera configured, skipping camera-on"
+        result true camera-on "No camera configured"
+        return 0
+    fi
     local response
     local rc
 
@@ -223,6 +235,11 @@ camera_on() {
 }
 
 camera_off() {
+    if [[ -z "$CAMERA_IP" ]]; then
+        log "No camera configured, skipping camera-off"
+        result true camera-off "No camera configured"
+        return 0
+    fi
     local response
     local rc
 
@@ -312,6 +329,11 @@ camera_restart() {
 }
 
 camera_status() {
+    if [[ -z "$CAMERA_IP" ]]; then
+        echo "CAMERA_STATE=not_configured"
+        result true camera-status "No camera configured"
+        return 0
+    fi
     echo "CAMERA_NAME=${CAMERA_NAME}"
     echo "CAMERA_IP=${CAMERA_IP}"
     echo "CAMERA_MAC=${CAMERA_MAC}"
@@ -329,6 +351,10 @@ camera_status() {
 }
 
 camera_preset() {
+    if [[ -z "$CAMERA_IP" ]]; then
+        result true camera-preset "No camera configured"
+        return 0
+    fi
     local preset="${1:-}"
 
     if [[ ! "$preset" =~ ^[0-9]+$ ]]; then
@@ -882,7 +908,7 @@ stream_prep() {
 stream_start() {
     local prep_rc=0
 
-    if ! ping_ok "$CAMERA_IP" \
+    if { [[ -n "$CAMERA_IP" ]] && ! ping_ok "$CAMERA_IP"; } \
         || ! tcp_ok "$MAC_MINI_IP" "$MAC_SSH_PORT" \
         || ! tcp_ok "$OBS_WS_HOST" "$OBS_WS_PORT"; then
         log "Stream is not prepped yet - running stream prep first"
